@@ -1,5 +1,7 @@
 # where-is-my-memory（内存去哪了）
 
+**简体中文** · [繁體中文](README.zh-Hant.md) · [English](README.en.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Deutsch](README.de.md) · [Français](README.fr.md) · [Español](README.es.md)
+
 一个轻量级 macOS [SwiftBar](https://github.com/swiftbar/SwiftBar) 插件，帮你把「到底是什么在吃内存」直接总结成几句人话。
 
 - **零外部依赖**：只用 macOS 自带的 `top`、`ps`、`sysctl`、`memory_pressure` 和系统内置 `python3`。
@@ -7,9 +9,19 @@
 - **按应用聚合真实占用**：基于 `top` 的 `MEM`（物理内存占用，含被压缩部分），把同一个 App 底下几十个 Helper / Renderer 子进程合并统计，比活动监视器单进程列表更直观。
 - **自带 24 小时历史趋势**：自动记录每次采样，画出近 2 小时可用内存走势，并标出近 1 小时内存暴涨的疑似泄漏应用。
 
+## 界面语言
+
+默认取 macOS 的首选语言，不支持时显示英文。要固定语言，请编辑插件顶部的 `LANGUAGE = "auto"`，将 `auto` 改成下表代码，然后刷新插件。环境变量 `MEMORY_AUDIT_LANG` 优先于脚本设置。繁体中文也识别 `zh-TW`、`zh-HK` 和 `zh-MO`。
+
+简体中文 `zh` · 繁體中文 `zh-Hant` · English `en` · 日本語 `ja` · 한국어 `ko` · Deutsch `de` · Français `fr` · Español `es`
+
+```bash
+MEMORY_AUDIT_LANG=zh-Hant ./memory-audit.5m.py
+```
+
 ## 效果示例
 
-菜单栏显示系统可用内存百分比和状态色（绿：宽松 / 黄：一般或偏紧 / 红：紧张）；如果近 1 小时变化超过 10 个百分点，会带上 `↓` / `↑` 趋势箭头；内存偏紧或紧张时顺带显示头号占用应用。
+菜单栏显示系统可用内存百分比和状态色（绿：宽松 / 黄：一般或偏紧 / 红：紧张）；如果近 1 小时变化达到 10 个百分点，会带上 `↓` / `↑` 趋势箭头；内存偏紧或紧张时顺带显示头号占用应用。
 
 点击菜单后内容大致如下：
 
