@@ -4,7 +4,7 @@
 
 Ce module de la barre des menus de macOS regroupe les processus auxiliaires et de rendu par app, mémoire compressée comprise. L’analyse reste sur le Mac et ne nécessite aucun service d’IA.
 
-macOS · [SwiftBar](https://github.com/swiftbar/SwiftBar) · `python3` · `top` · `ps` · `sysctl` · `memory_pressure`
+macOS · [SwiftBar](https://github.com/swiftbar/SwiftBar) · `python3` · `top` · `ps` · `sysctl` · `vm_stat` · `memory_pressure`
 
 ## Installation
 
@@ -55,16 +55,36 @@ MEMORY_AUDIT_LANG=fr ./memory-audit.5m.py
 
 Le vert indique une réserve suffisante, le jaune une réserve moyenne ou faible et le rouge une situation critique. Les flèches signalent un écart d’au moins 10 points en une heure environ. Dépliez une app pour voir sa durée d’exécution, jusqu’à huit processus avec leur PID et, le cas échéant, la commande Quitter.
 
+### RAM physique et empreinte des apps
+
+La RAM utilisée est estimée par soustraction de la RAM libre au total. Elle inclut les pages câblées, le compresseur et les autres usages comme les caches. Le pourcentage de memory_pressure diffère de la part de RAM libre. La pression est indiquée séparément.
+
+Le classement suit MEM, pages compressées incluses. RSS mesure les pages résidentes et peut compter plusieurs fois les pages partagées. CMPRS mesure les pages compressées imputées au processus. Ne cumulez pas ces colonnes. La baisse de l’empreinte peut différer de la RAM libérée.
+
+vm_stat indique les tailles logique et résidente du compresseur. Le swap peut modifier leur écart et leur rapport. Disponibilité, RAM du compresseur et swap affichent chacun jusqu’à 24 mesures sur deux heures. L’historique du compresseur commence après la mise à jour.
+
 ```text
 Mémoire : Suffisante (56% disponibles)
-Physique 16 GB  Libre 118 MB  Résidente 2.8 GB
-Disponible sur 58 min ▆▅▅ 72%→56%
+Physique 16.0 GB  Libre 512 MB  Résidente 2.5 GB
+Utilisée 15.5 GB  ·  Autres usages 9.0 GB  ·  Pression mémoire Normale
+RAM du compresseur 4.0 GB  ·  Swap 512 MB / 2.0 GB
+Taille logique 8.0 GB  ·  Écart 4.0 GB  ·  2.00×
+Logique / résidente (influence possible du swap)
+Disponible sur 30 min ▆▆▆▅▅▅▅ 68%→56%
+RAM du compresseur 30 min ▁▂▃▅▆▇█ 3.2 GB→4.0 GB
+Swap 30 min ▁▂▃▅▆▇█ 320 MB→512 MB
+---
 Analyse
-• ChatGPT 1.6 GB : quittez l’app si elle est inutilisée
-Mémoire par app (déplier pour voir les processus)
-  1.6 GB   21 proc.  ChatGPT
-Actualiser
-Ouvrir Moniteur d’activité
+• Example 2.0 GB : quittez l’app si elle est inutilisée
+Réduction estimée de l’empreinte : 2.0 GB
+---
+Par empreinte · déplier pour les processus
+Empreinte mesurée 2.8 GB (pages compressées incluses)
+RSS peut compter des pages en double. Ne pas additionner.
+      MEM       RSS     CMPRS
+   2.0 GB    1.2 GB    1.0 GB  Example
+   800 MB    700 MB    100 MB  node
+---
 ```
 
 Si plusieurs navigateurs utilisent chacun au moins 200 Mo, le gain estimé suppose que seul le plus gourmand reste ouvert. Une alerte apparaît à 2 Go ou 60 % de swap. Une hausse rapide ne suffit pas à prouver une fuite.

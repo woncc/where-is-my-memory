@@ -4,7 +4,7 @@
 
 This macOS menu bar plugin groups helpers and renderers by app, including compressed memory. Analysis runs locally without AI services or third-party Python packages.
 
-macOS · [SwiftBar](https://github.com/swiftbar/SwiftBar) · `python3` · `top` · `ps` · `sysctl` · `memory_pressure`
+macOS · [SwiftBar](https://github.com/swiftbar/SwiftBar) · `python3` · `top` · `ps` · `sysctl` · `vm_stat` · `memory_pressure`
 
 ## Install
 
@@ -55,16 +55,36 @@ MEMORY_AUDIT_LANG=en ./memory-audit.5m.py
 
 Green means ample memory, yellow means moderate or low, and red means critical. Arrows mark changes of at least 10 percentage points over roughly an hour. Expand an app for uptime, up to eight processes with PIDs and a Quit action where available.
 
+### Physical RAM and app footprints
+
+Used RAM is estimated as total minus unused. It includes wired pages, compressor RAM and other use such as caches. The menu bar shows the memory_pressure percentage, distinct from unused RAM. System pressure is listed separately.
+
+Apps are ranked by MEM footprint, including compressed pages. RSS counts resident pages and may repeat shared pages. CMPRS tracks compressed pages charged to each process. Never add the columns. Estimated footprint reductions may differ from RAM freed.
+
+vm_stat supplies logical and resident compressor sizes. Swap can affect their difference and ratio. Availability, compressor RAM and swap each show up to 24 samples from the last two hours. Compressor history starts after upgrading.
+
 ```text
 Memory: Ample (56% available)
-Physical 16 GB  Free 118 MB  Wired 2.8 GB
-Available, last 58 min ▆▅▅ 72%→56%
+Physical 16.0 GB  Free 512 MB  Wired 2.5 GB
+Used 15.5 GB  ·  Other used 9.0 GB  ·  Memory pressure Normal
+Compressor RAM 4.0 GB  ·  Swap 512 MB / 2.0 GB
+Logical size 8.0 GB  ·  Difference 4.0 GB  ·  2.00×
+Logical / resident (swap may affect ratio)
+Available, last 30 min ▆▆▆▅▅▅▅ 68%→56%
+Compressor RAM 30 min ▁▂▃▅▆▇█ 3.2 GB→4.0 GB
+Swap 30 min ▁▂▃▅▆▇█ 320 MB→512 MB
+---
 Insights
-• ChatGPT 1.6 GB: quit if unused
-Memory by app (expand for processes)
-  1.6 GB   21 proc.  ChatGPT
-Refresh
-Open Activity Monitor
+• Example 2.0 GB: quit if unused
+Estimated footprint reduction: 2.0 GB
+---
+By footprint · expand for process details
+Sampled footprint 2.8 GB (incl. compressed pages)
+RSS may count shared pages twice. Do not add columns.
+      MEM       RSS     CMPRS
+   2.0 GB    1.2 GB    1.0 GB  Example
+   800 MB    700 MB    100 MB  node
+---
 ```
 
 When two or more browsers each use at least 200 MB, the estimate assumes you keep only the largest one. A warning appears when swap reaches 2 GB or 60%. Rapid growth alone does not prove a leak.

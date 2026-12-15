@@ -4,7 +4,7 @@
 
 Dieses macOS-Menüleisten-Plugin fasst Hilfsprozesse und Renderer pro App zusammen und zählt komprimierten Speicher mit. Die Analyse läuft lokal ohne KI-Dienste.
 
-macOS · [SwiftBar](https://github.com/swiftbar/SwiftBar) · `python3` · `top` · `ps` · `sysctl` · `memory_pressure`
+macOS · [SwiftBar](https://github.com/swiftbar/SwiftBar) · `python3` · `top` · `ps` · `sysctl` · `vm_stat` · `memory_pressure`
 
 ## Installation
 
@@ -55,16 +55,36 @@ MEMORY_AUDIT_LANG=de ./memory-audit.5m.py
 
 Grün bedeutet ausreichend Speicher, Gelb mittlere oder knappe Reserven und Rot einen kritischen Zustand. Pfeile zeigen Änderungen ab 10 Prozentpunkten in etwa einer Stunde. Das Untermenü zeigt Laufzeit, bis zu acht Prozesse mit PID und gegebenenfalls eine Option zum Beenden.
 
+### Physischer RAM und App-Footprint
+
+Gesamt minus frei ergibt den geschätzten Verbrauch einschließlich reservierter Seiten, Kompressor-RAM und weiterer Nutzung wie Caches. Der Prozentwert von memory_pressure unterscheidet sich vom freien RAM-Anteil. Der Speicherdruck erscheint separat.
+
+Sortiert wird nach MEM inklusive komprimierter Seiten. RSS zählt residente Seiten und kann gemeinsam genutzte Seiten mehrfach zählen. CMPRS erfasst die dem Prozess zugerechneten komprimierten Seiten. Die Spalten sind nicht addierbar. Die Footprint-Reduktion kann vom frei werdenden RAM abweichen.
+
+vm_stat liefert logische und residente Kompressorgrößen. Swap kann Differenz und Verhältnis beeinflussen. Verfügbarkeit, Kompressor-RAM und Swap zeigen jeweils bis zu 24 Messwerte der letzten zwei Stunden. Die Kompressorhistorie beginnt nach dem Update.
+
 ```text
 Speicher: Ausreichend (56% verfügbar)
-Physisch 16 GB  Frei 118 MB  Reserviert 2.8 GB
-Verfügbar, letzte 58 Min. ▆▅▅ 72%→56%
+Physisch 16.0 GB  Frei 512 MB  Reserviert 2.5 GB
+Belegt 15.5 GB  ·  Sonstig belegt 9.0 GB  ·  Speicherdruck Normal
+Kompressor-RAM 4.0 GB  ·  Swap 512 MB / 2.0 GB
+Logische Größe 8.0 GB  ·  Differenz 4.0 GB  ·  2.00×
+Logisch / resident (Swap kann Verhältnis ändern)
+Verfügbar, letzte 30 Min. ▆▆▆▅▅▅▅ 68%→56%
+Kompressor-RAM 30 Min. ▁▂▃▅▆▇█ 3.2 GB→4.0 GB
+Swap 30 Min. ▁▂▃▅▆▇█ 320 MB→512 MB
+---
 Auswertung
-• ChatGPT 1.6 GB: bei Nichtgebrauch beenden
-Speicher je App (für Prozesse aufklappen)
-  1.6 GB   21 Proz.  ChatGPT
-Aktualisieren
-Aktivitätsanzeige öffnen
+• Example 2.0 GB: bei Nichtgebrauch beenden
+Geschätzte Footprint-Reduktion: 2.0 GB
+---
+Nach Footprint · für Prozesse aufklappen
+Erfasster Footprint 2.8 GB (inkl. komprimierter Seiten)
+RSS kann Seiten mehrfach zählen. Spalten nicht addieren.
+      MEM       RSS     CMPRS
+   2.0 GB    1.2 GB    1.0 GB  Example
+   800 MB    700 MB    100 MB  node
+---
 ```
 
 Nutzen mindestens zwei Browser jeweils 200 MB oder mehr, zeigt das Plugin die mögliche Ersparnis, wenn nur der größte geöffnet bleibt. Ab 2 GB oder 60 % Swap erscheint eine Warnung. Schnelles Wachstum allein beweist kein Speicherleck.

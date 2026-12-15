@@ -4,7 +4,7 @@
 
 Este complemento para la barra de menús de macOS agrupa los procesos auxiliares y de renderizado por app e incluye la memoria comprimida. El análisis se realiza en el Mac sin servicios de IA.
 
-macOS · [SwiftBar](https://github.com/swiftbar/SwiftBar) · `python3` · `top` · `ps` · `sysctl` · `memory_pressure`
+macOS · [SwiftBar](https://github.com/swiftbar/SwiftBar) · `python3` · `top` · `ps` · `sysctl` · `vm_stat` · `memory_pressure`
 
 ## Instalación
 
@@ -55,16 +55,36 @@ MEMORY_AUDIT_LANG=es ./memory-audit.5m.py
 
 El verde indica memoria suficiente, el amarillo moderada o escasa y el rojo una situación crítica. Las flechas indican cambios de al menos 10 puntos porcentuales en aproximadamente una hora. Despliega una app para ver el tiempo de ejecución, hasta ocho procesos con su PID y la opción de salir cuando esté disponible.
 
+### RAM física y huella de las apps
+
+La RAM usada se estima restando la libre del total. Incluye memoria fija, RAM del compresor y otros usos como cachés. El porcentaje de memory_pressure difiere del porcentaje de RAM libre. La presión se muestra por separado.
+
+El orden sigue la huella MEM, incluidas las páginas comprimidas. RSS mide páginas residentes y puede repetir las compartidas. CMPRS mide las páginas comprimidas atribuidas al proceso. No sumes las columnas. La reducción de huella puede diferir de la RAM liberada.
+
+vm_stat indica el tamaño lógico y el residente del compresor. El intercambio puede afectar a la diferencia y la proporción. Disponibilidad, RAM del compresor e intercambio muestran hasta 24 muestras en dos horas. El historial del compresor comienza tras actualizar.
+
 ```text
 Memoria: Suficiente (56% disponible)
-Física 16 GB  Libre 118 MB  Fija 2.8 GB
-Disponible en 58 min ▆▅▅ 72%→56%
+Física 16.0 GB  Libre 512 MB  Fija 2.5 GB
+Usada 15.5 GB  ·  Otros usos 9.0 GB  ·  Presión de memoria Normal
+RAM del compresor 4.0 GB  ·  Intercambio 512 MB / 2.0 GB
+Tamaño lógico 8.0 GB  ·  Diferencia 4.0 GB  ·  2.00×
+Lógica / residente (puede influir el intercambio)
+Disponible en 30 min ▆▆▆▅▅▅▅ 68%→56%
+RAM del compresor 30 min ▁▂▃▅▆▇█ 3.2 GB→4.0 GB
+Intercambio 30 min ▁▂▃▅▆▇█ 320 MB→512 MB
+---
 Análisis
-• ChatGPT 1.6 GB: cierra la app si no la usas
-Memoria por app (despliega para ver procesos)
-  1.6 GB   21 proc.  ChatGPT
-Actualizar
-Abrir Monitor de Actividad
+• Example 2.0 GB: cierra la app si no la usas
+Reducción estimada de la huella: 2.0 GB
+---
+Por huella · despliega para ver procesos
+Huella muestreada 2.8 GB (incluye páginas comprimidas)
+RSS puede repetir páginas compartidas. No sumes las columnas.
+      MEM       RSS     CMPRS
+   2.0 GB    1.2 GB    1.0 GB  Example
+   800 MB    700 MB    100 MB  node
+---
 ```
 
 Si dos o más navegadores consumen al menos 200 MB cada uno, el ahorro se calcula manteniendo abierto solo el que más consume. Se muestra un aviso al alcanzar 2 GB o el 60 % de intercambio. Un aumento rápido por sí solo no confirma una fuga.

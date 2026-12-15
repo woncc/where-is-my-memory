@@ -1,11 +1,11 @@
 #!/usr/bin/python3
 # -*- coding: utf-8 -*-
 # <xbar.title>内存去哪了</xbar.title>
-# <xbar.version>1.1</xbar.version>
+# <xbar.version>1.2</xbar.version>
 # <xbar.author>woncc</xbar.author>
 # <xbar.author.github>woncc</xbar.author.github>
-# <xbar.desc>macOS 内存占用分析插件：按应用汇总真实占用（含压缩），记录 24 小时历史趋势，自动给出排查结论。纯本地运行，不消耗任何 AI token。</xbar.desc>
-# <xbar.dependencies>macOS 自带 top / ps / sysctl / memory_pressure / python3</xbar.dependencies>
+# <xbar.desc>macOS 内存占用分析插件：区分系统物理内存与应用足迹、RSS 和压缩量，记录 24 小时历史趋势，自动给出排查结论。纯本地运行，不消耗任何 AI token。</xbar.desc>
+# <xbar.dependencies>macOS 自带 top / ps / sysctl / vm_stat / memory_pressure / python3</xbar.dependencies>
 # <swiftbar.hideRunInTerminal>true</swiftbar.hideRunInTerminal>
 # <swiftbar.hideDisablePlugin>false</swiftbar.hideDisablePlugin>
 # <swiftbar.refreshOnOpen>false</swiftbar.refreshOnOpen>
@@ -66,6 +66,8 @@ def to_mb(v):
 
 
 def fmt(mb):
+    if mb is None:
+        return "—"
     return "%.1f GB" % (mb / 1024) if mb >= 1024 else "%d MB" % round(mb)
 
 
@@ -236,15 +238,6 @@ MESSAGES = {
         "fr": "Vérifiez les onglets et fenêtres de %s",
         "es": "Revisa las pestañas y ventanas de %s"
     },
-    "同时开着 %d 个浏览器：%s；只留 %s 约可省 %s%s": {
-        "en": "%d browsers open: %s. Keeping only %s could free %s%s",
-        "ja": "ブラウザを%d個使用中（%s）。%s だけ残すと約%s解放できます%s",
-        "zh-Hant": "同時開啟 %d 個瀏覽器：%s；只保留 %s 約可釋出 %s%s",
-        "ko": "브라우저 %d개 실행 중: %s. %s만 남기면 약 %s 확보 가능%s",
-        "de": "%d Browser geöffnet: %s. Nur %s geöffnet lassen und etwa %s freigeben%s",
-        "fr": "%d navigateurs ouverts : %s. Garder uniquement %s pourrait libérer %s%s",
-        "es": "%d navegadores abiertos: %s. Mantener solo %s podría liberar %s%s"
-    },
     "近 %d 分钟涨了 %s，可能在泄漏或越开越多": {
         "en": "up in the last %d min by %s, possibly a leak or increased use",
         "ja": "直近%d分で%s増加。メモリリークまたは使用量増加の可能性",
@@ -290,7 +283,7 @@ MESSAGES = {
         "fr": "%s %s : %s",
         "es": "%s %s: %s"
     },
-    "交换区已用 %s / %s，内存长期不够、在拿硬盘顶": {
+    "交换区使用量较高：%s / %s": {
         "en": "Swap used: %s / %s. High swap use may indicate sustained memory pressure.",
         "ja": "スワップ使用量 %s / %s。メモリ不足が続いている可能性があります",
         "zh-Hant": "已使用交換空間 %s / %s，記憶體可能持續不足",
@@ -353,24 +346,6 @@ MESSAGES = {
         "fr": "Physique %s  Libre %s  Résidente %s",
         "es": "Física %s  Libre %s  Fija %s"
     },
-    "压缩 %s　交换 %s / %s": {
-        "en": "Compressed %s  Swap %s / %s",
-        "ja": "圧縮 %s　スワップ %s / %s",
-        "zh-Hant": "已壓縮 %s　交換 %s / %s",
-        "ko": "압축 %s  스왑 %s / %s",
-        "de": "Komprimiert %s  Swap %s / %s",
-        "fr": "Compressée %s  Swap %s / %s",
-        "es": "Comprimida %s  Intercambio %s / %s"
-    },
-    "进程合计 %s（含被压缩部分）": {
-        "en": "Processes %s (including compressed memory)",
-        "ja": "プロセス合計 %s（圧縮分を含む）",
-        "zh-Hant": "行程合計 %s（含已壓縮部分）",
-        "ko": "프로세스 합계 %s (압축 포함)",
-        "de": "Prozesse %s (inkl. komprimiertem Speicher)",
-        "fr": "Processus %s (mémoire compressée incluse)",
-        "es": "Procesos %s (incluye memoria comprimida)"
-    },
     "可用 近%d分钟 %s %d%%→%d%%": {
         "en": "Available, last %d min %s %d%%→%d%%",
         "ja": "使用可能 直近%d分 %s %d%%→%d%%",
@@ -398,15 +373,6 @@ MESSAGES = {
         "fr": "Analyse",
         "es": "Análisis"
     },
-    "按上面处理，预计可腾出约 %s": {
-        "en": "Estimated memory savings: %s",
-        "ja": "解放できるメモリの目安：%s",
-        "zh-Hant": "預計可釋出約 %s",
-        "ko": "확보 가능한 메모리 약 %s",
-        "de": "Geschätzte Ersparnis: %s",
-        "fr": "Gain estimé : %s",
-        "es": "Ahorro estimado: %s"
-    },
     "• 没有明显浪费内存的程序": {
         "en": "• No obvious excessive memory use",
         "ja": "• メモリを過剰に使っているアプリは見当たりません",
@@ -415,24 +381,6 @@ MESSAGES = {
         "de": "• Kein auffällig hoher Speicherverbrauch",
         "fr": "• Aucune consommation excessive apparente",
         "es": "• No se detecta un consumo excesivo"
-    },
-    "按应用排行（点开看进程）": {
-        "en": "Memory by app (expand for processes)",
-        "ja": "アプリ別使用量（展開してプロセスを表示）",
-        "zh-Hant": "依應用程式排序（展開查看行程）",
-        "ko": "앱별 메모리 사용량 (펼쳐서 프로세스 보기)",
-        "de": "Speicher je App (für Prozesse aufklappen)",
-        "fr": "Mémoire par app (déplier pour voir les processus)",
-        "es": "Memoria por app (despliega para ver procesos)"
-    },
-    "%8s  %3d 进程  %s%s": {
-        "en": "%8s  %3d proc.  %s%s",
-        "ja": "%8s  %3d プロセス  %s%s",
-        "zh-Hant": "%8s  %3d 行程  %s%s",
-        "ko": "%8s  %3d개  %s%s",
-        "de": "%8s  %3d Proz.  %s%s",
-        "fr": "%8s  %3d proc.  %s%s",
-        "es": "%8s  %3d proc.  %s%s"
     },
     "--已运行最久 %s": {
         "en": "--Longest uptime: %s",
@@ -487,6 +435,150 @@ MESSAGES = {
         "de": "Stand %s · %s",
         "fr": "Mise à jour à %s · %s",
         "es": "Actualizado a las %s · %s"
+    },
+    "已用": {
+        "zh-Hant": "已使用",
+        "en": "Used",
+        "ja": "使用中",
+        "ko": "사용 중",
+        "de": "Belegt",
+        "fr": "Utilisée",
+        "es": "Usada"
+    },
+    "其他已用": {
+        "zh-Hant": "其他使用量",
+        "en": "Other used",
+        "ja": "その他の使用量",
+        "ko": "기타 사용량",
+        "de": "Sonstig belegt",
+        "fr": "Autres usages",
+        "es": "Otros usos"
+    },
+    "系统压力": {
+        "zh-Hant": "系統壓力",
+        "en": "Memory pressure",
+        "ja": "メモリプレッシャー",
+        "ko": "메모리 압력",
+        "de": "Speicherdruck",
+        "fr": "Pression mémoire",
+        "es": "Presión de memoria"
+    },
+    "正常": {
+        "zh-Hant": "正常",
+        "en": "Normal",
+        "ja": "正常",
+        "ko": "정상",
+        "de": "Normal",
+        "fr": "Normale",
+        "es": "Normal"
+    },
+    "警告": {
+        "zh-Hant": "警告",
+        "en": "Warning",
+        "ja": "警告",
+        "ko": "경고",
+        "de": "Warnung",
+        "fr": "Alerte",
+        "es": "Advertencia"
+    },
+    "压缩器 RAM": {
+        "zh-Hant": "壓縮器 RAM",
+        "en": "Compressor RAM",
+        "ja": "圧縮用 RAM",
+        "ko": "압축기 RAM",
+        "de": "Kompressor-RAM",
+        "fr": "RAM du compresseur",
+        "es": "RAM del compresor"
+    },
+    "交换": {
+        "zh-Hant": "交換空間",
+        "en": "Swap",
+        "ja": "スワップ",
+        "ko": "스왑",
+        "de": "Swap",
+        "fr": "Swap",
+        "es": "Intercambio"
+    },
+    "逻辑量": {
+        "zh-Hant": "邏輯大小",
+        "en": "Logical size",
+        "ja": "論理サイズ",
+        "ko": "논리 크기",
+        "de": "Logische Größe",
+        "fr": "Taille logique",
+        "es": "Tamaño lógico"
+    },
+    "差值": {
+        "zh-Hant": "差額",
+        "en": "Difference",
+        "ja": "差分",
+        "ko": "차이",
+        "de": "Differenz",
+        "fr": "Écart",
+        "es": "Diferencia"
+    },
+    "逻辑量 / 驻留量（可能受交换影响）": {
+        "zh-Hant": "邏輯量 / 駐留量（可能受交換影響）",
+        "en": "Logical / resident (swap may affect ratio)",
+        "ja": "論理量 / 常駐量（スワップの影響あり）",
+        "ko": "논리량 / 상주량 (스왑 영향 가능)",
+        "de": "Logisch / resident (Swap kann Verhältnis ändern)",
+        "fr": "Logique / résidente (influence possible du swap)",
+        "es": "Lógica / residente (puede influir el intercambio)"
+    },
+    "采样足迹合计 %s（含压缩记账）": {
+        "zh-Hant": "取樣足跡合計 %s（含壓縮計帳）",
+        "en": "Sampled footprint %s (incl. compressed pages)",
+        "ja": "計測したフットプリント合計 %s（圧縮分込み）",
+        "ko": "표본 메모리 풋프린트 %s (압축 포함)",
+        "de": "Erfasster Footprint %s (inkl. komprimierter Seiten)",
+        "fr": "Empreinte mesurée %s (pages compressées incluses)",
+        "es": "Huella muestreada %s (incluye páginas comprimidas)"
+    },
+    "按足迹排行 · 展开查看进程数与明细": {
+        "zh-Hant": "依足跡排序 · 展開查看行程數與明細",
+        "en": "By footprint · expand for process details",
+        "ja": "フットプリント順 · 展開して詳細を表示",
+        "ko": "풋프린트순 · 펼쳐서 프로세스 보기",
+        "de": "Nach Footprint · für Prozesse aufklappen",
+        "fr": "Par empreinte · déplier pour les processus",
+        "es": "Por huella · despliega para ver procesos"
+    },
+    "预计足迹减少约 %s": {
+        "zh-Hant": "預計足跡減少約 %s",
+        "en": "Estimated footprint reduction: %s",
+        "ja": "フットプリント削減の目安：%s",
+        "ko": "예상 풋프린트 감소량: %s",
+        "de": "Geschätzte Footprint-Reduktion: %s",
+        "fr": "Réduction estimée de l’empreinte : %s",
+        "es": "Reducción estimada de la huella: %s"
+    },
+    "%d 个浏览器：%s；只留 %s 可减少约 %s 足迹%s": {
+        "zh-Hant": "%d 個瀏覽器：%s；只留 %s 可減少約 %s 足跡%s",
+        "en": "%d browsers: %s. Keeping only %s could reduce footprint by %s%s",
+        "ja": "ブラウザ%d個：%s。%s だけ残すとフットプリントが約%s減少%s",
+        "ko": "브라우저 %d개: %s. %s만 남기면 풋프린트 약 %s 감소%s",
+        "de": "%d Browser: %s. Nur %s behalten: Footprint um ca. %s kleiner%s",
+        "fr": "%d navigateurs : %s. Garder seulement %s réduirait l’empreinte de %s%s",
+        "es": "%d navegadores: %s. Mantener solo %s reduciría la huella en %s%s"
+    },
+    "%d 个进程": {
+        "zh-Hant": "%d 個行程",
+        "en": "Processes: %d",
+        "ja": "プロセス数：%d",
+        "ko": "프로세스 %d개",
+        "de": "Prozesse: %d",
+        "fr": "Processus : %d",
+        "es": "Procesos: %d"
+    },
+    "RSS 可能重复计入共享页，三列不可相加": {
+        "zh-Hant": "RSS 可能重複計入共享頁，三欄不可相加",
+        "en": "RSS may count shared pages twice. Do not add columns.",
+        "ja": "RSS は共有ページの重複あり。各列は合算不可",
+        "ko": "RSS는 공유 페이지 중복 가능. 세 열은 합산 불가",
+        "de": "RSS kann Seiten mehrfach zählen. Spalten nicht addieren.",
+        "fr": "RSS peut compter des pages en double. Ne pas additionner.",
+        "es": "RSS puede repetir páginas compartidas. No sumes las columnas."
     }
 }
 
@@ -556,16 +648,35 @@ total_mb = int(run(["sysctl", "-n", "hw.memsize"]) or 0) / 1048576
 swap = run(["sysctl", "-n", "vm.swapusage"])
 swap_total = to_mb((re.search(r"total = ([\d.]+M)", swap) or [None, "0M"])[1])
 swap_used = to_mb((re.search(r"used = ([\d.]+M)", swap) or [None, "0M"])[1])
-level = int((run(["sysctl", "-n", "kern.memorystatus_vm_pressure_level"]) or "1").strip() or 1)
+level = int(run(["sysctl", "-n", "kern.memorystatus_vm_pressure_level"]).strip() or 0)
 mp = run(["memory_pressure"])
 m = re.search(r"free percentage: (\d+)%", mp)
 free_pct = int(m.group(1)) if m else -1
 
-top_out = run(["top", "-l", "1", "-o", "mem", "-n", "800", "-stats", "pid,mem"])
+top_out = run(["top", "-l", "1", "-o", "mem", "-n", "800", "-stats", "pid,mem,cmprs"])
 phys = re.search(r"PhysMem: (\S+) used \((\S+) wired, (\S+) compressor\), (\S+) unused", top_out)
-wired_mb = to_mb(phys.group(2)) if phys else 0
-comp_mb = to_mb(phys.group(3)) if phys else 0
-unused_mb = to_mb(phys.group(4)) if phys else 0
+wired_mb = to_mb(phys.group(2)) if phys else None
+unused_mb = to_mb(phys.group(4)) if phys else None
+# top rounds "used" to whole GiB. Derive it from the more precise unused field.
+used_mb = total_mb - unused_mb if phys and total_mb else None
+
+vm = run(["vm_stat"])
+page = re.search(r"page size of (\d+) bytes", vm)
+
+
+def compressor_pages(label):
+    match = re.search(re.escape(label) + r":\s*(\d+)", vm)
+    if page and match:
+        return int(page[1]) * int(match[1]) / 1048576
+    return None
+
+
+logical_mb = compressor_pages("Pages stored in compressor")
+comp_mb = compressor_pages("Pages occupied by compressor")
+if comp_mb is None and phys:
+    logical_mb = None  # Avoid ratios across different samples.
+    comp_mb = to_mb(phys.group(3))
+other_mb = used_mb - wired_mb - comp_mb if used_mb is not None and comp_mb is not None else None
 
 mem_by_pid = {}
 started = False
@@ -576,13 +687,14 @@ for line in top_out.splitlines():
     if started:
         p = line.split()
         if len(p) >= 2 and p[0].isdigit():
-            mem_by_pid[int(p[0])] = to_mb(p[1])
+            compressed = to_mb(p[2]) if len(p) > 2 and p[2][0].isdigit() else None
+            mem_by_pid[int(p[0])] = (to_mb(p[1]), compressed)
 
 procs = {}
-for line in run(["ps", "-axo", "pid=,etime=,comm="]).splitlines():
-    p = line.strip().split(None, 2)
-    if len(p) == 3 and p[0].isdigit():
-        procs[int(p[0])] = (p[1], p[2])
+for line in run(["ps", "-axo", "pid=,etime=,rss=,comm="]).splitlines():
+    p = line.strip().split(None, 3)
+    if len(p) == 4 and p[0].isdigit():
+        procs[int(p[0])] = (p[1], p[3], int(p[2]) / 1024 if p[2].isdigit() else None)
 args_by_pid = {}
 for line in run(["ps", "-axo", "pid=,args="]).splitlines():
     p = line.strip().split(None, 1)
@@ -590,13 +702,15 @@ for line in run(["ps", "-axo", "pid=,args="]).splitlines():
         args_by_pid[int(p[0])] = p[1]
 
 groups = {}
-for pid, mb in mem_by_pid.items():
+for pid, (mb, compressed) in mem_by_pid.items():
     if pid not in procs:
         continue
-    et, comm = procs[pid]
+    et, comm, rss = procs[pid]
     k = group_key(comm)
-    g = groups.setdefault(k, {"mb": 0.0, "n": 0, "oldest_h": 0.0, "procs": [], "quit": None})
+    g = groups.setdefault(k, {"mb": 0.0, "rss": 0.0, "cmprs": 0.0, "n": 0, "oldest_h": 0.0, "procs": [], "quit": None})
     g["mb"] += mb
+    for key, value in (("rss", rss), ("cmprs", compressed)):
+        g[key] = g[key] + value if value is not None and g[key] is not None else None
     g["n"] += 1
     h = etime_h(et)
     g["oldest_h"] = max(g["oldest_h"], h)
@@ -614,7 +728,8 @@ try:
         hist = [h for h in json.load(f) if now - h["t"] <= 86400]
 except Exception:
     hist = []
-snap = {"t": now, "free": free_pct, "swap": round(swap_used),
+snap = {"t": now, "free": free_pct, "swap": round(swap_used) if swap else None,
+        "compressor": comp_mb,
         "apps": {k: round(g["mb"]) for k, g in ranked[:40]}}
 if hist and now - hist[-1]["t"] < 60:
     hist[-1] = snap
@@ -648,11 +763,27 @@ if base:
             delta[k] = g["mb"] - base["apps"][k]
 
 BLOCKS = "▁▂▃▄▅▆▇█"
-recent = [h["free"] for h in hist if now - h["t"] <= 7200 and h["free"] >= 0][-24:]
-spark = "".join(BLOCKS[min(7, max(0, int(v / 100 * 8)))] for v in recent)
+
+
+def trend(key, label):
+    points = [(h["t"], h[key]) for h in hist if now - h["t"] <= 7200
+              and h.get(key) is not None and h[key] >= 0][-24:]
+    if len(points) < 2:
+        return
+    values = [v for _, v in points]
+    low, high = (0, 100) if key == "free" else (min(values), max(values))
+    spark = "".join(BLOCKS[min(7, int((v - low) * 8 / (high - low or 1)))] for v in values)
+    minutes = max(1, int((points[-1][0] - points[0][0]) / 60))
+    if key == "free":
+        line = tr("可用 近%d分钟 %s %d%%→%d%%") % (minutes, spark, values[0], values[-1])
+    else:
+        line = "%s %s %s %s→%s" % (label, tr("%d 分钟") % minutes, spark, fmt(values[0]), fmt(values[-1]))
+    print(line + " | " + MONO)
+    return True
+
 
 # ---------------- 结论 ----------------
-findings = []   # (文本, 预计可省 MB)
+findings = []   # (文本, 预计减少的足迹 MB)
 named = set()
 
 browsers = [(k, g) for k, g in ranked if k in BROWSERS and g["mb"] >= 200]
@@ -667,7 +798,7 @@ if len(browsers) >= 2:
         extra.append(tr("%s 近 %d 分钟还涨了 %s") % (display(keep[0]), base_min, fmt(kd)))
     if keep[1]["mb"] >= BIG_APP_MB:
         extra.append(tr("%s 本身标签页/窗口也偏多") % display(keep[0]))
-    findings.append((tr("同时开着 %d 个浏览器：%s；只留 %s 约可省 %s%s")
+    findings.append((tr("%d 个浏览器：%s；只留 %s 可减少约 %s 足迹%s")
                      % (len(browsers), names, display(keep[0]), fmt(save),
                         tr("；") + tr("，").join(extra) if extra else ""), save))
     named.update(k for k, _ in browsers)
@@ -692,7 +823,7 @@ for k, g in ranked:
 
 swap_pct = swap_used / swap_total * 100 if swap_total else 0
 if swap_used >= 2048 or swap_pct >= 60:
-    findings.append((tr("交换区已用 %s / %s，内存长期不够、在拿硬盘顶") % (fmt(swap_used), fmt(swap_total)), 0))
+    findings.append((tr("交换区使用量较高：%s / %s") % (fmt(swap_used), fmt(swap_total)), 0))
 
 save_total = sum(s for _, s in findings)
 
@@ -700,7 +831,7 @@ if level >= 4:
     status, color, icon = "紧张", "#e5484d", "memorychip.fill"
 elif level >= 2 or (0 <= free_pct < 30):
     status, color, icon = "偏紧", "#f5a524", "memorychip.fill"
-elif free_pct < 50 or swap_used >= 2048:
+elif 0 <= free_pct < 50 or swap_used >= 2048:
     status, color, icon = "一般", "#f5a524", "memorychip"
 else:
     status, color, icon = "宽松", "#30a46c", "memorychip"
@@ -716,31 +847,46 @@ if status in ("偏紧", "紧张") and ranked:
     title += " · " + display(ranked[0][0])
 print("%s | sfimage=%s sfcolor=%s" % (title, icon, color))
 print("---")
-print((tr("内存状态：%s（系统可用 %d%%）") + " | color=%s size=14") % (tr(status), free_pct, color))
-print((tr("物理内存 %s　空闲 %s　固定 %s") + " | %s") % (fmt(total_mb), fmt(unused_mb), fmt(wired_mb), MONO))
-print((tr("压缩 %s　交换 %s / %s") + " | %s") % (fmt(comp_mb), fmt(swap_used), fmt(swap_total), MONO))
-print((tr("进程合计 %s（含被压缩部分）") + " | %s") % (fmt(proc_total), MONO))
-if len(recent) >= 2:
-    print((tr("可用 近%d分钟 %s %d%%→%d%%") + " | %s") % (int((now - hist[-len(recent)]["t"]) / 60) or 1,
-          spark, recent[0], recent[-1], MONO))
-else:
-    print((tr("趋势：再过几次刷新就能看到变化") + " | color=gray"))
+summary = tr("内存状态：%s（系统可用 %d%%）") % (tr(status), free_pct)
+print(summary.replace("-1%", "—") + " | color=%s size=14" % color)
+print((tr("物理内存 %s　空闲 %s　固定 %s") + " | %s") % (fmt(total_mb or None), fmt(unused_mb), fmt(wired_mb), MONO))
+pressure = {1: "正常", 2: "警告", 4: "紧张"}.get(level)
+print("%s %s  ·  %s %s  ·  %s %s | %s" % (
+    tr("已用"), fmt(used_mb), tr("其他已用"), fmt(other_mb),
+    tr("系统压力"), tr(pressure) if pressure else "—", MONO))
+print("%s %s  ·  %s %s / %s | %s" % (
+    tr("压缩器 RAM"), fmt(comp_mb), tr("交换"), fmt(swap_used) if swap else "—",
+    fmt(swap_total) if swap else "—", MONO))
+if logical_mb is not None and comp_mb:
+    print("%s %s  ·  %s %s  ·  %.2f× | %s" % (
+        tr("逻辑量"), fmt(logical_mb), tr("差值"), fmt(logical_mb - comp_mb),
+        logical_mb / comp_mb, MONO))
+    print(tr("逻辑量 / 驻留量（可能受交换影响）") + " | color=gray size=11")
+if not trend("free", ""):
+    print(tr("趋势：再过几次刷新就能看到变化") + " | color=gray")
+trend("compressor", tr("压缩器 RAM"))
+trend("swap", tr("交换"))
 print("---")
-print((tr("结论") + " | size=14"))
+print(tr("结论") + " | size=14")
 if findings:
     for text, _ in findings:
         print("• %s | color=%s" % (clean(text), "#f5a524"))
     if save_total > 0:
-        print((tr("按上面处理，预计可腾出约 %s") + " | color=%s") % (fmt(save_total), "#30a46c"))
+        print((tr("预计足迹减少约 %s") + " | color=%s") % (fmt(save_total), "#30a46c"))
 else:
     print((tr("• 没有明显浪费内存的程序") + " | color=#30a46c"))
 print("---")
-print((tr("按应用排行（点开看进程）") + " | size=14"))
+print((tr("按足迹排行 · 展开查看进程数与明细") + " | size=14"))
+print(tr("采样足迹合计 %s（含压缩记账）") % fmt(proc_total) + " | color=gray")
+print(tr("RSS 可能重复计入共享页，三列不可相加") + " | color=gray size=11")
+print("%9s %9s %9s | %s" % ("MEM", "RSS", "CMPRS", MONO))
 for k, g in ranked[:TOP_N]:
     d = delta.get(k, 0)
     tag = "  ▲%s" % fmt(d) if d >= GROW_SHOW_MB else ("  ▼%s" % fmt(-d) if d <= -GROW_SHOW_MB else "")
-    print((tr("%8s  %3d 进程  %s%s") + " | %s%s") % (fmt(g["mb"]), g["n"], clean(display(k)), tag, MONO,
-          " color=#f5a524" if d >= GROW_ALERT_MB else ""))
+    print("%9s %9s %9s  %s%s | %s%s" % (
+        fmt(g["mb"]), fmt(g["rss"]), fmt(g["cmprs"]), clean(display(k)), tag, MONO,
+        " color=#f5a524" if d >= GROW_ALERT_MB else ""))
+    print("--" + tr("%d 个进程") % g["n"] + " | color=gray")
     print((tr("--已运行最久 %s") + " | color=gray") % fmt_h(g["oldest_h"]))
     for mb, pid, h, comm in sorted(g["procs"], reverse=True)[:8]:
         a = args_by_pid.get(pid, comm)
@@ -752,7 +898,8 @@ for k, g in ranked[:TOP_N]:
         full = label.replace('"', "'")
         if len(label) > 70:
             label = label[:24] + "…" + label[-45:]
-        print('--%8s  pid %-6d %s | %s tooltip="%s"' % (fmt(mb), pid, label, MONO, full[:400]))
+        print('--%8s  pid %-6d %s | %s tooltip="RSS %s · CMPRS %s · %s"' % (
+            fmt(mb), pid, label, MONO, fmt(procs[pid][2]), fmt(mem_by_pid[pid][1]), full[:400]))
     if len(g["procs"]) > 8:
         print((tr("--…还有 %d 个进程") + " | color=gray") % (len(g["procs"]) - 8))
     if g["quit"] and k not in SYSTEM:
